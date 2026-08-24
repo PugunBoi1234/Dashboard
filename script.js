@@ -389,10 +389,10 @@ function applyFilters() {
   const metricVal = metricElem ? metricElem.value : 'ALL';
   const searchVal = searchElem ? searchElem.value.toLowerCase().trim() : '';
 
-  // 1. กรองเฉพาะแถวปีที่เลือกจาก Checkbox
+  // 1. Filter rows by selected years from checkboxes
   let yearFilteredData = rawData.filter(row => selectedYears.includes(row.year));
 
-  // 2. คำนวณหาคอลัมน์ที่จะแสดง (Active Columns)
+  // 2. Determine active columns to display
   let activeColumns = [];
 
   if (!searchVal) {
@@ -425,14 +425,14 @@ function applyFilters() {
     }
   }
 
-  // 3. กรองแถวข้อมูลกรณีที่พิมพ์ตัวเลขเพื่อค้นหาเฉพาะแถว
+  // 3. Filter rows when searching specific numeric values
   let finalData = yearFilteredData.filter(row => {
     if (!searchVal) return true;
     
-    // หากเป็นการค้นหาคอลัมน์เฉพาะ ให้แสดงทุกแถวของคอลัมน์นั้น
+    // If searching for specific column labels, show all rows for those columns
     if (activeColumns.length < metricFieldMap.length && activeColumns.length > 0) return true;
 
-    // หากเป็นการค้นหาตัวเลข ให้กรองเฉพาะแถวที่มีตัวเลขนั้น
+    // If searching for numbers, filter rows matching the search value
     return Object.values(row).some(val => val.toString().toLowerCase().includes(searchVal));
   });
 
@@ -572,18 +572,18 @@ function updateChartsByContext(data, categoryFilter, searchVal = '') {
   }
 }
 
-// วาดตาราง dynamic
+// Render dynamic table
 function renderDynamicTable(data, activeKeys, searchVal = '') {
-  // ค้นหา Element ของตารางแบบครอบคลุม
+  // Comprehensively search for table tbody element
   const tbody = document.getElementById('dataTableBody');
   if (!tbody) return;
 
-  // หา thead จาก Parent Table ของ tbody
+  // Find thead from the parent table of tbody
   const tableContainer = tbody.closest('table');
   let thead = tableContainer ? tableContainer.querySelector('thead') : null;
   const countLabel = document.getElementById('recordCount');
 
-  // ถ้าไม่มี thead ให้สร้างขึ้นมาใหม่
+  // If thead does not exist, create it
   if (!thead && tableContainer) {
     thead = document.createElement('thead');
     tableContainer.insertBefore(thead, tbody);
@@ -595,7 +595,7 @@ function renderDynamicTable(data, activeKeys, searchVal = '') {
     countLabel.innerText = `${data.length} Record${data.length === 1 ? '' : 's'}`;
   }
 
-  // 1. วาดหัวตาราง (TH)
+  // 1. Render table header (TH)
   if (thead) {
     thead.innerHTML = `
       <tr class="bg-slate-50 dark:bg-slate-700/50 border-b border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider">
@@ -604,14 +604,14 @@ function renderDynamicTable(data, activeKeys, searchVal = '') {
     `;
   }
 
-  // 2. เคลียร์เนื้อหาตารางเดิม
+  // 2. Clear previous table content
   tbody.innerHTML = '';
 
   if (data.length === 0 || displayFields.length === 0) {
     tbody.innerHTML = `
       <tr>
         <td colspan="${Math.max(displayFields.length, 1)}" class="py-6 text-center text-slate-400">
-          ไม่พบข้อมูลที่ตรงกับคำค้นหา
+          No data found matching your search criteria
         </td>
       </tr>`;
     return;
@@ -623,7 +623,7 @@ function renderDynamicTable(data, activeKeys, searchVal = '') {
     return text.toString().replace(regex, '<mark class="bg-amber-200 dark:bg-amber-500/40 dark:text-amber-200 px-0.5 rounded">$1</mark>');
   };
 
-  // 3. วาดแถวข้อมูล (TD)
+  // 3. Render data rows (TD)
   data.forEach(row => {
     const tr = document.createElement('tr');
     tr.className = "hover:bg-slate-50 dark:hover:bg-slate-700/50 transition border-b border-slate-100 dark:border-slate-700 text-slate-700 dark:text-slate-200";
