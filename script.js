@@ -1,4 +1,4 @@
-// Initial Theme Check (Executed before render)
+// Initial Theme Check
 if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
   document.documentElement.classList.add('dark');
 } else {
@@ -14,17 +14,29 @@ const rawData = [
   { year: 2023, births: 5262, deaths: 5788, infantDeaths: 17, maternalDeaths: 0, birthRate: 8.2, mortalityRate: 9.1, infantMortalityRate: 3.2, maternalMortalityRate: 0.0 }
 ];
 
+const metricFieldMap = [
+  { key: 'year', label: 'Year', align: 'left' },
+  { key: 'births', label: 'Number of births', align: 'right' },
+  { key: 'deaths', label: 'Death toll', align: 'right' },
+  { key: 'infantDeaths', label: 'Number of infant deaths', align: 'right' },
+  { key: 'maternalDeaths', label: 'Number of maternal deaths', align: 'right' },
+  { key: 'birthRate', label: 'Birth rate', align: 'right' },
+  { key: 'mortalityRate', label: 'Mortality rate', align: 'right' },
+  { key: 'infantMortalityRate', label: 'Infant mortality rate', align: 'right' },
+  { key: 'maternalMortalityRate', label: 'Maternal mortality rate', align: 'right' }
+];
+
 const allYears = rawData.map(d => d.year);
 let selectedYears = [...allYears];
 let chartInstances = {};
 
-// CUSTOM CANVAS PLUGIN: Adaptive Colors for Dark/Light Mode
+// CUSTOM CANVAS PLUGIN FOR PIE CHART
 const pieCalloutPlugin = {
   id: 'pieCalloutPlugin',
   afterDraw(chart) {
     const { ctx } = chart;
     const meta = chart.getDatasetMeta(0);
-    if (!meta || !meta.data || meta.data.length === 0) return;
+    if (!meta || !meta.data || meta.data.length === 0 || chart._isDestroyed) return;
 
     const totalSum = chart.data.datasets[0].data.reduce((a, b) => a + b, 0);
     const isDark = document.documentElement.classList.contains('dark');
@@ -40,7 +52,6 @@ const pieCalloutPlugin = {
 
       const pct = totalSum > 0 ? ((val / totalSum) * 100).toFixed(1) : 0;
 
-      // 1. Draw Numeric Value INSIDE Slice
       const innerRadius = outerRadius * 0.62;
       const innerX = x + Math.cos(midAngle) * innerRadius;
       const innerY = y + Math.sin(midAngle) * innerRadius;
@@ -53,11 +64,9 @@ const pieCalloutPlugin = {
       ctx.fillText(val.toLocaleString(), innerX, innerY);
       ctx.restore();
 
-      // 2. Draw Leader Line OUTSIDE
+      const offset = 18;
       const x1 = x + Math.cos(midAngle) * outerRadius;
       const y1 = y + Math.sin(midAngle) * outerRadius;
-
-      const offset = 18;
       const x2 = x + Math.cos(midAngle) * (outerRadius + offset);
       const y2 = y + Math.sin(midAngle) * (outerRadius + offset);
 
@@ -75,7 +84,6 @@ const pieCalloutPlugin = {
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      // Render Year Label & Percentage Outside
       ctx.font = '600 11px sans-serif';
       ctx.fillStyle = isDark ? '#f8fafc' : '#1e293b';
       ctx.textAlign = isRight ? 'left' : 'right';
@@ -102,13 +110,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.addEventListener('click', (e) => {
     const container = document.getElementById('yearMultiSelectContainer');
-    if (!container.contains(e.target)) {
-      document.getElementById('yearDropdownMenu').classList.add('hidden');
+    if (container && !container.contains(e.target)) {
+      const menu = document.getElementById('yearDropdownMenu');
+      if (menu) menu.classList.add('hidden');
     }
   });
 });
 
-// DARK MODE TOGGLE LOGIC
 function toggleDarkMode() {
   const isDark = document.documentElement.classList.toggle('dark');
   localStorage.setItem('theme', isDark ? 'dark' : 'light');
@@ -122,13 +130,13 @@ function updateThemeUI(isDark) {
   const toggleText = document.getElementById('themeToggleText');
 
   if (isDark) {
-    sunIcon.classList.remove('hidden');
-    moonIcon.classList.add('hidden');
-    toggleText.innerText = 'Light Mode';
+    sunIcon?.classList.remove('hidden');
+    moonIcon?.classList.add('hidden');
+    if (toggleText) toggleText.innerText = 'Light Mode';
   } else {
-    sunIcon.classList.add('hidden');
-    moonIcon.classList.remove('hidden');
-    toggleText.innerText = 'Dark Mode';
+    sunIcon?.classList.add('hidden');
+    moonIcon?.classList.remove('hidden');
+    if (toggleText) toggleText.innerText = 'Dark Mode';
   }
 }
 
@@ -157,9 +165,9 @@ function updateChartsTheme(isDark) {
   });
 }
 
-// MULTI-SELECT YEAR FILTER FUNCTIONS
 function initYearCheckboxList() {
   const container = document.getElementById('yearCheckboxList');
+  if (!container) return;
   container.innerHTML = allYears.map(year => `
     <label class="flex items-center px-2 py-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded cursor-pointer text-xs text-slate-700 dark:text-slate-200">
       <input type="checkbox" value="${year}" checked onchange="onYearCheckboxChange()" class="year-checkbox rounded text-blue-600 focus:ring-blue-500 mr-2">
@@ -170,7 +178,8 @@ function initYearCheckboxList() {
 
 function toggleYearDropdown(e) {
   e.stopPropagation();
-  document.getElementById('yearDropdownMenu').classList.toggle('hidden');
+  const menu = document.getElementById('yearDropdownMenu');
+  if (menu) menu.classList.toggle('hidden');
 }
 
 function onYearCheckboxChange() {
@@ -178,8 +187,10 @@ function onYearCheckboxChange() {
   selectedYears = Array.from(checkboxes).filter(cb => cb.checked).map(cb => parseInt(cb.value));
   
   const selectAllCb = document.getElementById('selectAllYears');
-  selectAllCb.checked = selectedYears.length === allYears.length;
-  selectAllCb.indeterminate = selectedYears.length > 0 && selectedYears.length < allYears.length;
+  if (selectAllCb) {
+    selectAllCb.checked = selectedYears.length === allYears.length;
+    selectAllCb.indeterminate = selectedYears.length > 0 && selectedYears.length < allYears.length;
+  }
 
   updateYearDropdownText();
   applyFilters();
@@ -195,6 +206,7 @@ function toggleSelectAllYears(masterCb) {
 
 function updateYearDropdownText() {
   const btnText = document.getElementById('yearDropdownText');
+  if (!btnText) return;
   if (selectedYears.length === allYears.length) {
     btnText.innerText = "All Years Selected";
   } else if (selectedYears.length === 0) {
@@ -206,7 +218,6 @@ function updateYearDropdownText() {
   }
 }
 
-// INITIALIZE CHARTS
 function initCharts() {
   const labels = rawData.map(d => d.year);
   const bluePalette = ['#0f172a', '#1e3a8a', '#1d4ed8', '#2563eb', '#3b82f6', '#60a5fa'];
@@ -214,197 +225,246 @@ function initCharts() {
   const textColor = isDark ? '#cbd5e1' : '#475569';
   const gridColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)';
 
-  // 1. Pie Chart
-  chartInstances.pie = new Chart(document.getElementById('pieChart'), {
-    type: 'pie',
-    data: {
-      labels: labels.map(y => `${y}`),
-      datasets: [{
-        data: rawData.map(d => d.infantDeaths),
-        backgroundColor: bluePalette,
-        borderWidth: 2,
-        borderColor: '#ffffff'
-      }]
-    },
-    plugins: [pieCalloutPlugin],
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      layout: { padding: { top: 25, bottom: 25, left: 55, right: 55 } },
-      plugins: { legend: { display: false } }
-    }
-  });
-
-  // 2. Translucent Stacked Bar Chart
-  chartInstances.stacked = new Chart(document.getElementById('stackedColumnChart'), {
-    type: 'bar',
-    data: {
-      labels: labels,
-      datasets: [
-        {
-          label: 'Infant Deaths (Count)',
+  const pieElem = document.getElementById('pieChart');
+  if (pieElem) {
+    chartInstances.pie = new Chart(pieElem, {
+      type: 'pie',
+      data: {
+        labels: labels.map(y => `${y}`),
+        datasets: [{
           data: rawData.map(d => d.infantDeaths),
-          backgroundColor: 'rgba(37, 99, 235, 0.65)',
-          borderColor: '#1d4ed8',
-          borderWidth: 1.5,
-          borderRadius: 2
-        },
-        {
-          label: 'Maternal Deaths (Count)',
-          data: rawData.map(d => d.maternalDeaths),
-          backgroundColor: 'rgba(56, 189, 248, 0.85)',
-          borderColor: '#0284c7',
-          borderWidth: 1.5,
-          borderRadius: 2
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        x: { stacked: true, grid: { display: false }, ticks: { color: textColor } },
-        y: { stacked: true, beginAtZero: true, grid: { color: gridColor }, ticks: { color: textColor }, title: { display: true, text: 'Total Count', font: { weight: 'bold' }, color: textColor } }
-      },
-      plugins: {
-        legend: { position: 'top', labels: { color: textColor } },
-        tooltip: { callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw} person(s)` } }
-      }
-    }
-  });
-
-  // 3. Scatter Chart
-  chartInstances.scatter = new Chart(document.getElementById('scatterChart'), {
-    type: 'scatter',
-    data: {
-      datasets: [{
-        label: 'Yearly Pairs',
-        data: rawData.map(d => ({ x: d.births, y: d.deaths, year: d.year })),
-        backgroundColor: '#3b82f6',
-        pointRadius: 6,
-        pointHoverRadius: 8
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        x: { title: { display: true, text: 'Live Births', font: { size: 11 }, color: textColor }, grid: { color: gridColor }, ticks: { color: textColor } },
-        y: { title: { display: true, text: 'Death Toll', font: { size: 11 }, color: textColor }, grid: { color: gridColor }, ticks: { color: textColor } }
-      },
-      plugins: {
-        tooltip: { callbacks: { label: (ctx) => ` ${ctx.raw.year}: ${ctx.raw.x} Births / ${ctx.raw.y} Deaths` } }
-      }
-    }
-  });
-
-  // 4. Line Chart
-  chartInstances.line = new Chart(document.getElementById('lineChart'), {
-    type: 'line',
-    data: {
-      labels: labels,
-      datasets: [
-        {
-          label: 'Number of Births',
-          data: rawData.map(d => d.births),
-          borderColor: '#3b82f6',
-          backgroundColor: '#3b82f6',
-          tension: 0.3,
-          borderWidth: 3,
-          pointRadius: 4
-        },
-        {
-          label: 'Death Toll',
-          data: rawData.map(d => d.deaths),
-          borderColor: '#38bdf8',
-          backgroundColor: '#38bdf8',
-          borderDash: [5, 5],
-          tension: 0.3,
+          backgroundColor: bluePalette,
           borderWidth: 2,
-          pointRadius: 4
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { position: 'top', labels: { color: textColor } } },
-      scales: {
-        x: { grid: { color: gridColor }, ticks: { color: textColor } },
-        y: { beginAtZero: false, grid: { color: gridColor }, ticks: { color: textColor } }
+          borderColor: '#ffffff'
+        }]
+      },
+      plugins: [pieCalloutPlugin],
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { top: 25, bottom: 25, left: 55, right: 55 } },
+        plugins: { legend: { display: false } }
       }
-    }
-  });
+    });
+  }
 
-  // 5. Area Chart
-  chartInstances.area = new Chart(document.getElementById('areaChart'), {
-    type: 'line',
-    data: {
-      labels: labels,
-      datasets: [
-        {
-          label: 'Birth Rate',
-          data: rawData.map(d => d.birthRate),
-          fill: true,
-          backgroundColor: 'rgba(59, 130, 246, 0.25)',
-          borderColor: '#3b82f6',
-          tension: 0.4
+  const stackedElem = document.getElementById('stackedColumnChart');
+  if (stackedElem) {
+    chartInstances.stacked = new Chart(stackedElem, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: 'Infant Deaths (Count)',
+            data: rawData.map(d => d.infantDeaths),
+            backgroundColor: 'rgba(37, 99, 235, 0.65)',
+            borderColor: '#1d4ed8',
+            borderWidth: 1.5
+          },
+          {
+            label: 'Maternal Deaths (Count)',
+            data: rawData.map(d => d.maternalDeaths),
+            backgroundColor: 'rgba(56, 189, 248, 0.85)',
+            borderColor: '#0284c7',
+            borderWidth: 1.5
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { stacked: true, grid: { display: false }, ticks: { color: textColor } },
+          y: { stacked: true, beginAtZero: true, grid: { color: gridColor }, ticks: { color: textColor } }
         },
-        {
-          label: 'Mortality Rate',
-          data: rawData.map(d => d.mortalityRate),
-          fill: true,
-          backgroundColor: 'rgba(14, 165, 233, 0.25)',
-          borderColor: '#0ea5e9',
-          tension: 0.4
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { position: 'top', labels: { color: textColor } } },
-      scales: {
-        x: { grid: { color: gridColor }, ticks: { color: textColor } },
-        y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: textColor } }
+        plugins: { legend: { position: 'top', labels: { color: textColor } } }
       }
-    }
-  });
+    });
+  }
+
+  const scatterElem = document.getElementById('scatterChart');
+  if (scatterElem) {
+    chartInstances.scatter = new Chart(scatterElem, {
+      type: 'scatter',
+      data: {
+        datasets: [{
+          label: 'Yearly Pairs (Births vs Deaths)',
+          data: rawData.map(d => ({ x: d.births, y: d.deaths, year: d.year })),
+          backgroundColor: '#3b82f6',
+          pointRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { title: { display: true, text: 'Live Births', color: textColor }, grid: { color: gridColor }, ticks: { color: textColor } },
+          y: { title: { display: true, text: 'Death Toll', color: textColor }, grid: { color: gridColor }, ticks: { color: textColor } }
+        }
+      }
+    });
+  }
+
+  const lineElem = document.getElementById('lineChart');
+  if (lineElem) {
+    chartInstances.line = new Chart(lineElem, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: 'Number of Births',
+            data: rawData.map(d => d.births),
+            borderColor: '#3b82f6',
+            backgroundColor: '#3b82f6',
+            tension: 0.3,
+            borderWidth: 3
+          },
+          {
+            label: 'Death Toll',
+            data: rawData.map(d => d.deaths),
+            borderColor: '#38bdf8',
+            backgroundColor: '#38bdf8',
+            borderDash: [5, 5],
+            tension: 0.3,
+            borderWidth: 2
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'top', labels: { color: textColor } } },
+        scales: {
+          x: { grid: { color: gridColor }, ticks: { color: textColor } },
+          y: { beginAtZero: false, grid: { color: gridColor }, ticks: { color: textColor } }
+        }
+      }
+    });
+  }
+
+  const areaElem = document.getElementById('areaChart');
+  if (areaElem) {
+    chartInstances.area = new Chart(areaElem, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: 'Birth Rate',
+            data: rawData.map(d => d.birthRate),
+            fill: true,
+            backgroundColor: 'rgba(59, 130, 246, 0.25)',
+            borderColor: '#3b82f6',
+            tension: 0.4
+          },
+          {
+            label: 'Mortality Rate',
+            data: rawData.map(d => d.mortalityRate),
+            fill: true,
+            backgroundColor: 'rgba(14, 165, 233, 0.25)',
+            borderColor: '#0ea5e9',
+            tension: 0.4
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'top', labels: { color: textColor } } },
+        scales: {
+          x: { grid: { color: gridColor }, ticks: { color: textColor } },
+          y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: textColor } }
+        }
+      }
+    });
+  }
 }
 
-// FILTER LOGIC
+// MAIN FILTER & SEARCH ENGINE
 function applyFilters() {
-  const metricVal = document.getElementById('metricFilter').value;
-  const searchVal = document.getElementById('searchInput').value.toLowerCase().trim();
+  const metricElem = document.getElementById('metricFilter');
+  const searchElem = document.getElementById('searchInput');
+  const metricVal = metricElem ? metricElem.value : 'ALL';
+  const searchVal = searchElem ? searchElem.value.toLowerCase().trim() : '';
 
-  const filteredData = rawData.filter(row => {
-    const matchYear = selectedYears.includes(row.year);
-    const matchSearch = Object.values(row).some(val => 
-      val.toString().toLowerCase().includes(searchVal)
+  // 1. กรองเฉพาะแถวปีที่เลือกจาก Checkbox
+  let yearFilteredData = rawData.filter(row => selectedYears.includes(row.year));
+
+  // 2. คำนวณหาคอลัมน์ที่จะแสดง (Active Columns)
+  let activeColumns = [];
+
+  if (!searchVal) {
+    activeColumns = metricFieldMap.map(m => m.key);
+  } else {
+    metricFieldMap.forEach(field => {
+      const labelLower = field.label.toLowerCase();
+      
+      if (searchVal === 'rate' && labelLower.includes('rate')) {
+        activeColumns.push(field.key);
+      } else if (searchVal === 'toll' && labelLower.includes('toll')) {
+        activeColumns.push(field.key);
+      } else if (searchVal === 'infant' && labelLower.includes('infant')) {
+        activeColumns.push(field.key);
+      } else if (searchVal === 'maternal' && labelLower.includes('maternal')) {
+        activeColumns.push(field.key);
+      } else if (labelLower.includes(searchVal)) {
+        activeColumns.push(field.key);
+      }
+    });
+
+    const isValueMatch = yearFilteredData.some(row => 
+      Object.values(row).some(val => val.toString().toLowerCase().includes(searchVal))
     );
-    return matchYear && matchSearch;
+
+    if (activeColumns.length === 0 && isValueMatch) {
+      activeColumns = metricFieldMap.map(m => m.key);
+    } else if (activeColumns.length > 0 && !activeColumns.includes('year')) {
+      activeColumns.unshift('year');
+    }
+  }
+
+  // 3. กรองแถวข้อมูลกรณีที่พิมพ์ตัวเลขเพื่อค้นหาเฉพาะแถว
+  let finalData = yearFilteredData.filter(row => {
+    if (!searchVal) return true;
+    
+    // หากเป็นการค้นหาคอลัมน์เฉพาะ ให้แสดงทุกแถวของคอลัมน์นั้น
+    if (activeColumns.length < metricFieldMap.length && activeColumns.length > 0) return true;
+
+    // หากเป็นการค้นหาตัวเลข ให้กรองเฉพาะแถวที่มีตัวเลขนั้น
+    return Object.values(row).some(val => val.toString().toLowerCase().includes(searchVal));
   });
 
-  renderTable(filteredData);
-  updateKPIs(filteredData);
-  updateCharts(filteredData, metricVal);
+  renderDynamicTable(finalData, activeColumns, searchVal);
+  updateKPIs(finalData);
+  updateChartsByContext(finalData, metricVal, searchVal);
 }
 
 function resetFilters() {
   const checkboxes = document.querySelectorAll('.year-checkbox');
   checkboxes.forEach(cb => cb.checked = true);
   selectedYears = [...allYears];
-  document.getElementById('selectAllYears').checked = true;
-  document.getElementById('selectAllYears').indeterminate = false;
-  document.getElementById('metricFilter').value = 'ALL';
-  document.getElementById('searchInput').value = '';
+  const selectAllCb = document.getElementById('selectAllYears');
+  if (selectAllCb) {
+    selectAllCb.checked = true;
+    selectAllCb.indeterminate = false;
+  }
+  const metricElem = document.getElementById('metricFilter');
+  const searchElem = document.getElementById('searchInput');
+  if (metricElem) metricElem.value = 'ALL';
+  if (searchElem) searchElem.value = '';
+  
   updateYearDropdownText();
   applyFilters();
 }
 
 function updateKPIs(data) {
+  const totalBirthsElem = document.getElementById('kpiTotalBirths');
+  if (!totalBirthsElem) return;
+
   if (data.length === 0) {
-    document.getElementById('kpiTotalBirths').innerText = '0';
+    totalBirthsElem.innerText = '0';
     document.getElementById('kpiTotalDeaths').innerText = '0';
     document.getElementById('kpiAvgBirthRate').innerText = '0.0';
     document.getElementById('kpiAvgMortalityRate').innerText = '0.0';
@@ -423,7 +483,7 @@ function updateKPIs(data) {
   const maxBirthRow = data.reduce((max, curr) => curr.births > max.births ? curr : max, data[0]);
   const maxDeathRow = data.reduce((max, curr) => curr.deaths > max.deaths ? curr : max, data[0]);
 
-  document.getElementById('kpiTotalBirths').innerText = totalBirths.toLocaleString();
+  totalBirthsElem.innerText = totalBirths.toLocaleString();
   document.getElementById('kpiTotalDeaths').innerText = totalDeaths.toLocaleString();
   document.getElementById('kpiAvgBirthRate').innerText = avgBirthRate;
   document.getElementById('kpiAvgMortalityRate').innerText = avgMortalityRate;
@@ -435,63 +495,152 @@ function updateKPIs(data) {
   document.getElementById('kpiMaxDeathVal').innerText = `${maxDeathRow.deaths.toLocaleString()} deaths`;
 }
 
-function updateCharts(data, categoryFilter) {
+function updateChartsByContext(data, categoryFilter, searchVal = '') {
   const labels = data.map(d => d.year);
-  const hideDeaths = (categoryFilter === 'BIRTHS');
-  const hideBirths = (categoryFilter === 'MORTALITY');
+  
+  let showBirths = true;
+  let showDeaths = true;
+  let showInfant = true;
+  let showMaternal = true;
+  let showScatter = true;
 
-  chartInstances.line.data.labels = labels;
-  chartInstances.line.data.datasets[0].hidden = hideDeaths;
-  chartInstances.line.data.datasets[0].data = data.map(d => d.births);
-  chartInstances.line.data.datasets[1].hidden = hideBirths;
-  chartInstances.line.data.datasets[1].data = data.map(d => d.deaths);
-  chartInstances.line.update();
+  if (categoryFilter === 'BIRTHS') {
+    showDeaths = false; showInfant = false; showMaternal = false;
+  } else if (categoryFilter === 'MORTALITY') {
+    showBirths = false;
+  }
 
-  chartInstances.pie.data.labels = labels.map(y => `${y}`);
-  chartInstances.pie.data.datasets[0].data = data.map(d => d.infantDeaths);
-  chartInstances.pie.update();
+  if (searchVal) {
+    if (searchVal === 'toll') {
+      showBirths = false; showDeaths = true; showInfant = false; showMaternal = false; showScatter = false;
+    } else if (searchVal === 'rate') {
+      showBirths = true; showDeaths = true; showInfant = false; showMaternal = false; showScatter = false;
+    } else if (searchVal === 'infant') {
+      showBirths = false; showDeaths = false; showInfant = true; showMaternal = false; showScatter = false;
+    } else if (searchVal === 'maternal') {
+      showBirths = false; showDeaths = false; showInfant = false; showMaternal = true; showScatter = false;
+    } else if (searchVal.includes('birth')) {
+      showBirths = true; showDeaths = false; showInfant = false; showMaternal = false; showScatter = true;
+    } else if (searchVal.includes('death') || searchVal.includes('mortality')) {
+      showBirths = false; showDeaths = true; showInfant = true; showMaternal = true; showScatter = true;
+    }
+  }
 
-  chartInstances.stacked.data.labels = labels;
-  chartInstances.stacked.data.datasets[0].data = data.map(d => d.infantDeaths);
-  chartInstances.stacked.data.datasets[1].data = data.map(d => d.maternalDeaths);
-  chartInstances.stacked.update();
+  // 1. Line Chart
+  if (chartInstances.line) {
+    chartInstances.line.data.labels = labels;
+    chartInstances.line.data.datasets[0].hidden = !showBirths;
+    chartInstances.line.data.datasets[0].data = data.map(d => d.births);
+    chartInstances.line.data.datasets[1].hidden = !showDeaths;
+    chartInstances.line.data.datasets[1].data = data.map(d => d.deaths);
+    chartInstances.line.update();
+  }
 
-  chartInstances.scatter.data.datasets[0].data = data.map(d => ({ x: d.births, y: d.deaths, year: d.year }));
-  chartInstances.scatter.update();
+  // 2. Pie Chart
+  if (chartInstances.pie) {
+    chartInstances.pie.data.labels = labels.map(y => `${y}`);
+    chartInstances.pie.data.datasets[0].data = showInfant ? data.map(d => d.infantDeaths) : [];
+    chartInstances.pie.update();
+  }
 
-  chartInstances.area.data.labels = labels;
-  chartInstances.area.data.datasets[0].hidden = hideDeaths;
-  chartInstances.area.data.datasets[0].data = data.map(d => d.birthRate);
-  chartInstances.area.data.datasets[1].hidden = hideBirths;
-  chartInstances.area.data.datasets[1].data = data.map(d => d.mortalityRate);
-  chartInstances.area.update();
+  // 3. Stacked Bar Chart
+  if (chartInstances.stacked) {
+    chartInstances.stacked.data.labels = labels;
+    chartInstances.stacked.data.datasets[0].hidden = !showInfant;
+    chartInstances.stacked.data.datasets[0].data = data.map(d => d.infantDeaths);
+    chartInstances.stacked.data.datasets[1].hidden = !showMaternal;
+    chartInstances.stacked.data.datasets[1].data = data.map(d => d.maternalDeaths);
+    chartInstances.stacked.update();
+  }
+
+  // 4. Scatter Chart
+  if (chartInstances.scatter) {
+    chartInstances.scatter.data.datasets[0].data = showScatter 
+      ? data.map(d => ({ x: d.births, y: d.deaths, year: d.year }))
+      : [];
+    chartInstances.scatter.update();
+  }
+
+  // 5. Area Chart
+  if (chartInstances.area) {
+    chartInstances.area.data.labels = labels;
+    chartInstances.area.data.datasets[0].hidden = !showBirths;
+    chartInstances.area.data.datasets[0].data = data.map(d => d.birthRate);
+    chartInstances.area.data.datasets[1].hidden = !showDeaths;
+    chartInstances.area.data.datasets[1].data = data.map(d => d.mortalityRate);
+    chartInstances.area.update();
+  }
 }
 
-function renderTable(data) {
+// วาดตาราง dynamic
+function renderDynamicTable(data, activeKeys, searchVal = '') {
+  // ค้นหา Element ของตารางแบบครอบคลุม
   const tbody = document.getElementById('dataTableBody');
-  const countLabel = document.getElementById('recordCount');
-  tbody.innerHTML = '';
-  countLabel.innerText = `${data.length} Record${data.length === 1 ? '' : 's'}`;
+  if (!tbody) return;
 
-  if (data.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">No demographic records found matching criteria</td></tr>`;
+  // หา thead จาก Parent Table ของ tbody
+  const tableContainer = tbody.closest('table');
+  let thead = tableContainer ? tableContainer.querySelector('thead') : null;
+  const countLabel = document.getElementById('recordCount');
+
+  // ถ้าไม่มี thead ให้สร้างขึ้นมาใหม่
+  if (!thead && tableContainer) {
+    thead = document.createElement('thead');
+    tableContainer.insertBefore(thead, tbody);
+  }
+
+  const displayFields = metricFieldMap.filter(f => activeKeys.includes(f.key));
+  
+  if (countLabel) {
+    countLabel.innerText = `${data.length} Record${data.length === 1 ? '' : 's'}`;
+  }
+
+  // 1. วาดหัวตาราง (TH)
+  if (thead) {
+    thead.innerHTML = `
+      <tr class="bg-slate-50 dark:bg-slate-700/50 border-b border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+        ${displayFields.map(f => `<th class="py-3 px-4 text-${f.align}">${f.label}</th>`).join('')}
+      </tr>
+    `;
+  }
+
+  // 2. เคลียร์เนื้อหาตารางเดิม
+  tbody.innerHTML = '';
+
+  if (data.length === 0 || displayFields.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="${Math.max(displayFields.length, 1)}" class="py-6 text-center text-slate-400">
+          ไม่พบข้อมูลที่ตรงกับคำค้นหา
+        </td>
+      </tr>`;
     return;
   }
 
+  const highlightText = (text) => {
+    if (!searchVal) return text;
+    const regex = new RegExp(`(${searchVal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+    return text.toString().replace(regex, '<mark class="bg-amber-200 dark:bg-amber-500/40 dark:text-amber-200 px-0.5 rounded">$1</mark>');
+  };
+
+  // 3. วาดแถวข้อมูล (TD)
   data.forEach(row => {
     const tr = document.createElement('tr');
     tr.className = "hover:bg-slate-50 dark:hover:bg-slate-700/50 transition border-b border-slate-100 dark:border-slate-700 text-slate-700 dark:text-slate-200";
-    tr.innerHTML = `
-      <td class="py-3 px-4 font-bold text-blue-900 dark:text-blue-400">${row.year}</td>
-      <td class="py-3 px-4 text-right font-medium text-slate-900 dark:text-white">${row.births.toLocaleString()}</td>
-      <td class="py-3 px-4 text-right">${row.deaths.toLocaleString()}</td>
-      <td class="py-3 px-4 text-right font-medium text-blue-700 dark:text-blue-400">${row.infantDeaths}</td>
-      <td class="py-3 px-4 text-right font-medium text-sky-700 dark:text-sky-400">${row.maternalDeaths}</td>
-      <td class="py-3 px-4 text-right">${row.birthRate}</td>
-      <td class="py-3 px-4 text-right">${row.mortalityRate}</td>
-      <td class="py-3 px-4 text-right">${row.infantMortalityRate}</td>
-      <td class="py-3 px-4 text-right">${row.maternalMortalityRate}</td>
-    `;
+    
+    tr.innerHTML = displayFields.map(f => {
+      const val = row[f.key];
+      const formattedVal = (typeof val === 'number' && f.key !== 'year' && !f.key.toLowerCase().includes('rate')) 
+        ? val.toLocaleString() 
+        : val;
+      
+      const cellClass = f.key === 'year' 
+        ? 'font-bold text-blue-900 dark:text-blue-400' 
+        : (f.align === 'right' ? 'text-right' : '');
+
+      return `<td class="py-3 px-4 ${cellClass}">${highlightText(formattedVal)}</td>`;
+    }).join('');
+
     tbody.appendChild(tr);
   });
 }
